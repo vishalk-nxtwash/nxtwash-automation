@@ -211,6 +211,8 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.admin)
         if "/tests/superadmin/" in path:
             item.add_marker(pytest.mark.superadmin)
+        if "/tests/pos_app/" in path:
+            item.add_marker(pytest.mark.pos)
 
         # Smoke is opt-in via explicit @pytest.mark.smoke only (curated core
         # checks per module). The old path rule (/login/, *_positive, *_smoke)
