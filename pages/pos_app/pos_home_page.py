@@ -53,6 +53,20 @@ class PosHomePage(BasePage):
 
     _LEFT_NAV_ITEMS = ["Scan", "Customers", "Discounts", "Wash Queue", "Transactions"]
 
+    # ── Cashier menu: Change user modal ─────────────────────────────────────
+    CHANGE_USER_HEADING = (By.CSS_SELECTOR, ".auth__window__form__header")
+    CHANGE_USER_CODE_INPUT = (By.CSS_SELECTOR, "input[name='employeeCode']")
+    CHANGE_USER_SUBMIT = (By.CSS_SELECTOR, "button.auth__window__form__button")
+
+    # ── Category tabs + product tiles (requires a POS configuration) ───────
+    CATEGORY_TAB = (By.CSS_SELECTOR, ".scroll-group-card_container-card .card, "
+                                      ".scroll-group-card_container-card .card_active")
+    CATEGORY_TAB_ACTIVE_TEXT = (By.CSS_SELECTOR, ".card_active .text-active")
+    PRODUCT_CARD = (By.CSS_SELECTOR, "button.product-card")
+    PRODUCT_CARD_CATEGORY = (By.CSS_SELECTOR, ".product-card_package-title")
+    PRODUCT_CARD_NAME = (By.CSS_SELECTOR, ".product-card_wash-title")
+    PRODUCT_CARD_PRICE = (By.CSS_SELECTOR, ".product-card_price")
+
     # ── Page load ────────────────────────────────────────────────────────────
 
     def wait_for_loaded(self, timeout=45):
@@ -120,6 +134,14 @@ class PosHomePage(BasePage):
     def get_scanning_lp_status(self):
         return self.get_text(self.SCANNING_LP_STATUS)
 
+    def wait_for_scanning_lp_connected(self, timeout=30):
+        """The vehicle middleware connection finishes a beat after a POS
+        configuration is accepted — confirmed live (2026-11-17) it can take
+        several seconds past the config-select subtitle update."""
+        WebDriverWait(self.driver, timeout).until(
+            lambda d: self.get_scanning_lp_status() == "Connected"
+        )
+
     def get_ticket_value(self):
         return self.get_text(self.TICKET_VALUE)
 
@@ -134,7 +156,10 @@ class PosHomePage(BasePage):
         self.wait.until(EC.visibility_of_element_located(self.CASHIER_MENU_VERSION))
 
     def close_cashier_menu(self):
-        self.driver.execute_script("document.body.click();")
+        """Click a real, neutral tile (not a JS-synthesised body click, which
+        does not fire the mousedown React listens for to detect an outside
+        click — confirmed live: document.body.click() left the dropdown open)."""
+        self.driver.find_element(*self.CAR_COUNT).click()
 
     def get_cashier_menu_items(self):
         """Labels of every item in the open cashier dropdown, in DOM order."""
@@ -155,6 +180,15 @@ class PosHomePage(BasePage):
         clock = self.driver.find_elements(*self.CASHIER_MENU_CLOCK_IN_OUT)
         others = self.driver.find_elements(*self.CASHIER_MENU_ITEM)
         return clock + others
+
+    def click_cashier_menu_item(self, label):
+        """Click an already-open cashier dropdown item by its exact label
+        (e.g. 'Settings', 'Log out', 'Change user')."""
+        for el in self._cashier_menu_elements():
+            if el.text.strip() == label:
+                self.driver.execute_script("arguments[0].click();", el)
+                return
+        raise AssertionError("Cashier menu item %r not found" % label)
 
     # ── Left nav ─────────────────────────────────────────────────────────────
 
@@ -182,3 +216,82 @@ class PosHomePage(BasePage):
 
     def enter_search(self, text):
         self.enter_text(self.SEARCH_INPUT, text)
+
+    def clear_search(self):
+        """Clear via enter_text's React-compatible value setter — a plain
+        .clear() only does a native-browser clear and leaves React's own
+        controlled-input state (and therefore the filtered results) unchanged."""
+        self.enter_text(self.SEARCH_INPUT, "")
+
+    def get_search_result_names(self):
+        return [e.text for e in self.driver.find_elements(*self.PRODUCT_CARD_NAME)]
+
+    # ── Left nav actions ─────────────────────────────────────────────────────
+
+    def click_left_nav_item(self, title):
+        els = self.driver.find_elements(
+            By.CSS_SELECTOR, "button.action-button[title='%s']" % title
+        )
+        if not els:
+            raise AssertionError("Left nav item %r not found" % title)
+        self.driver.execute_script("arguments[0].click();", els[0])
+
+    # ── Cashier menu: Change user ───────────────────────────────────────────
+
+    def open_change_user(self):
+        self.open_cashier_menu()
+        self.click_cashier_menu_item("Change user")
+        self.wait.until(EC.visibility_of_element_located(self.CHANGE_USER_HEADING))
+
+    def get_change_user_heading(self):
+        return self.get_text(self.CHANGE_USER_HEADING)
+
+    def change_user_submit_is_disabled(self):
+        el = self.driver.find_element(*self.CHANGE_USER_SUBMIT)
+        return el.get_attribute("disabled") is not None
+
+    # ── Category tabs ────────────────────────────────────────────────────────
+
+    def get_category_tabs(self):
+        els = self.driver.find_elements(*self.CATEGORY_TAB)
+        return [e.text.strip() for e in els if e.text.strip()]
+
+    def get_active_category_tab(self):
+        els = self.driver.find_elements(*self.CATEGORY_TAB_ACTIVE_TEXT)
+        return els[0].text.strip() if els else None
+
+    def select_category_tab(self, label):
+        els = self.driver.find_elements(*self.CATEGORY_TAB)
+        match = next((e for e in els if e.text.strip() == label), None)
+        if match is None:
+            raise AssertionError("Category tab %r not found, got: %s" % (
+                label, [e.text.strip() for e in els]
+            ))
+        self.driver.execute_script("arguments[0].click();", match)
+
+    # ── Product tiles ────────────────────────────────────────────────────────
+
+    def get_product_tiles(self):
+        """Return [{category, name, price, border_color}] for every visible
+        product-card in the currently selected category tab."""
+        cards = self.driver.find_elements(*self.PRODUCT_CARD)
+        tiles = []
+        for card in cards:
+            category_els = card.find_elements(*self.PRODUCT_CARD_CATEGORY)
+            name_els = card.find_elements(*self.PRODUCT_CARD_NAME)
+            price_els = card.find_elements(*self.PRODUCT_CARD_PRICE)
+            tiles.append({
+                "category": category_els[0].text if category_els else "",
+                "name": name_els[0].text if name_els else "",
+                "price": price_els[0].text if price_els else "",
+                "border_color": card.value_of_css_property("border-left-color"),
+            })
+        return tiles
+
+    def click_product_tile(self, name):
+        for card in self.driver.find_elements(*self.PRODUCT_CARD):
+            name_els = card.find_elements(*self.PRODUCT_CARD_NAME)
+            if name_els and name_els[0].text.strip() == name:
+                self.driver.execute_script("arguments[0].click();", card)
+                return
+        raise AssertionError("Product tile %r not found" % name)

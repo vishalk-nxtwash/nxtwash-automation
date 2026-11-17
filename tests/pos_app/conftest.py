@@ -14,6 +14,7 @@ import pytest
 
 from pages.pos_app.pos_home_page import PosHomePage
 from pages.pos_app.pos_launcher import PosLauncher
+from pages.pos_app.pos_settings_page import PosSettingsPage
 from pages.superadmin.companies_page import CompaniesPage
 from pages.superadmin.login_page import LoginPage
 from pages.superadmin.sidebar import Sidebar
@@ -22,6 +23,10 @@ from pages.superadmin.sidebar import Sidebar
 # sheet's "Test company" row) — distinct from the generic superadmin Companies
 # suite's vkautomationcompanytest. Never created/deleted by automation.
 POS_COMPANY_NAME = "vktestcompany"
+
+# Test POS config per the sheet's "Test POS config" row (site: VK Test
+# carwash 2, lane: Wash lane 1).
+POS_CONFIG_NAME = "VK wash 2"
 
 
 @pytest.fixture
@@ -54,3 +59,21 @@ def pos_home(browser, pos_launcher):
     page = PosHomePage(browser)
     page.wait_for_loaded()
     return page
+
+
+@pytest.fixture
+def pos_home_configured(pos_home, browser):
+    """Build on `pos_home`: select VK wash 2 in Settings > POS Configuration
+    Settings > Accept, then land back on a configured home screen with real
+    category tiles. This is the precondition for Home Categories, most of
+    Update Content, and the post-config cases in Home/Cashier Menu/Settings.
+    """
+    browser.get("https://devpos.nxtwash.com/settings")
+    settings_page = PosSettingsPage(browser)
+    settings_page.wait_for_loaded()
+    settings_page.open_config_select_modal()
+    settings_page.select_and_accept(POS_CONFIG_NAME)
+
+    pos_home.go_home()
+    pos_home.wait_for_loaded()
+    return pos_home
