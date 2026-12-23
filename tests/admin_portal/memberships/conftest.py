@@ -58,7 +58,7 @@ def _needs_baseline_resave(memberships_page):
 
 def open_memberships_page(browser):
 
-    open_admin_path(browser, "/services/memberships")
+    open_admin_path(browser, "/memberships")
 
     memberships_page = MembershipsPage(browser)
     memberships_page.wait_for_list_loaded()

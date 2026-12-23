@@ -1,0 +1,19 @@
+environment: staging2
+
+superadmin: #Common superadmin URL.
+  url: https://superadmin.nxtwash.com/login
+
+admin_portal: #AP staging-2 env — NXTDEV-4125 membership module refactor review
+  url: https://staging2.nxtwash.com/
+
+pos: #Not confirmed for staging2 yet.
+  url:
+
+tunnel: #Not confirmed for staging2 yet.
+  url:
+
+customer_portal: #Not sure about the URL yet.
+  url:
+
+api: #Backend API base used by reference-data tests. TODO: confirm staging2 host if different from staging.
+  url: https://api.nxtwash.com:300
