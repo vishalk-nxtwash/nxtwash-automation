@@ -1,5 +1,9 @@
 # Document sync checklist — Services_Automation_Master_v2
 
+> **Historical.** Written 2026-06-15 for a test-case sheet that has since been replaced.
+> BUG 1 and BUG 2 mentioned below were closed as not product bugs. Current coverage is in
+> [`admin_test_coverage.md`](admin_test_coverage.md).
+
 Changes to apply back to the Google Sheet so the spec and the automation stay in
 sync. Grouped by action. (Generated 2026-06-15.)
 

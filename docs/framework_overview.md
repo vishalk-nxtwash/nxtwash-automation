@@ -14,7 +14,7 @@
 | pytest 9 | Test runner |
 | Allure | HTML/visual test reporting |
 | pytest-xdist | Parallel test execution |
-| pytest-timeout | Per-test 180-second watchdog |
+| pytest-timeout | Per-test 420-second watchdog |
 | webdriver-manager | ChromeDriver binary resolution |
 | PyYAML + python-dotenv | Config and secret management |
 
@@ -549,14 +549,13 @@ Individual tests add `@allure.title("SC-HP-001 Create Active Category")` for a r
 
 **Run with Allure:**
 ```bash
-pytest tests/admin_portal/service_categories/ \
-    --alluredir=allure-results
-allure serve allure-results
+pytest tests/admin_portal/service_categories/
+allure serve reports/allure-results
 ```
 
 **Failure artifacts** are captured automatically by `conftest.py::pytest_runtest_makereport`:
-- Screenshot (PNG) → saved to `screenshots/` + attached to Allure
-- Page source (HTML) → saved to `logs/` + attached to Allure
+- Screenshot (PNG) → saved to `reports/screenshots/` + attached to Allure
+- Page source (HTML) → saved to `reports/logs/` + attached to Allure
 - Failing URL → attached as text
 
 ---
@@ -605,8 +604,8 @@ pytest -m prod_smoke --env production
 pytest -n 4 tests/
 
 # With Allure report
-pytest --alluredir=allure-results tests/
-allure serve allure-results
+pytest tests/
+allure serve reports/allure-results
 ```
 
 ---

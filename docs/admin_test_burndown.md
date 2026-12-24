@@ -1,5 +1,9 @@
 # Admin suite stabilization — burn-down
 
+> **Historical.** Snapshot from 2026-06-22. The quarantine lists in the root `conftest.py`
+> are the current state. Current coverage is in
+> [`admin_test_coverage.md`](admin_test_coverage.md).
+
 Tracks tests quarantined as `xfail(strict=False)` via the quarantine lists in the
 root `conftest.py` (`_QUARANTINE_TIMING`, `_QUARANTINE_SCRIPT`). `strict=False`
 means a test that starts passing is reported `xpass`, not a failure — so the

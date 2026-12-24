@@ -86,17 +86,16 @@ pytest tests/admin_portal/login/test_login_ui.py::test_login_page_loads
 
 ### Markers
 
-Tests are auto-tagged by location, so you can slice the suite without manual
-decorators:
+`admin` and `superadmin` are added automatically by location. `smoke` is added by
+hand to a small set of core checks per module:
 
 | Marker        | Selects                                  |
 | ------------- | ---------------------------------------- |
 | `admin`       | everything under `tests/admin_portal/`   |
 | `superadmin`  | everything under `tests/superadmin/`     |
-| `smoke`       | login flows, `*_positive`, `*_smoke`     |
+| `smoke`       | tests with `@pytest.mark.smoke`          |
 
-`admin`, `superadmin`, and `smoke` are applied automatically by path. Suites
-also tag tests by intent via decorators — `sanity`, `regression`, `validation`,
+Suites also tag tests by intent via decorators — `sanity`, `regression`, `validation`,
 `export`, `permissions`, `e2e` — so you can target a depth of coverage:
 
 ```bash
@@ -114,39 +113,35 @@ All markers are registered in `pytest.ini`.
 
 | Flag               | Effect                                                        |
 | ------------------ | ------------------------------------------------------------- |
-| _(default)_        | Visible Chrome that **stays open** after the test (`detach`)  |
-| `--close-browser`  | Quit the browser automatically after the run                  |
+| _(default)_        | Visible Chrome, closed after each test                        |
 | `--headless`       | Run headless (no window) — recommended for CI / servers       |
 | `--single-window`  | Reuse one browser window across a grouped screen suite        |
 
 Headless can also be toggled with the `HEADLESS=1` environment variable.
 
 ```bash
-pytest --headless --close-browser
+pytest --headless
 ```
 
 ### Parallel execution
 
 ```bash
-pytest -n auto --headless --close-browser
+pytest -n 2 --headless
 ```
 
-### Retrying flaky tests
+### Retries
 
-`pytest-rerunfailures` is available for the inherently flaky nature of UI tests:
-
-```bash
-pytest --reruns 2 --reruns-delay 3
-```
+Automatic reruns are not used. `pytest-rerunfailures` crashes `pytest-xdist` workers in
+this suite (see the notes in `run-suite.yml`), so fix the cause of an intermittent failure.
 
 ## Reports
 
-Every run automatically writes Allure results to `allure-results/`
+Every run automatically writes Allure results to `reports/allure-results/`
 (configured in `pytest.ini`). You can additionally produce a self-contained
 HTML report and JUnit XML:
 
 ```bash
-pytest --headless --close-browser \
+pytest --headless \
        --html=report.html --self-contained-html \
        --junitxml=results.xml
 ```
@@ -155,7 +150,7 @@ pytest --headless --close-browser \
   (`brew install allure`) then:
 
   ```bash
-  allure serve allure-results
+  allure serve reports/allure-results
   ```
 
 - **pytest-html** — `report.html` is a single shareable file (email / Slack).
@@ -165,9 +160,9 @@ pytest --headless --close-browser \
 
 On any failure the framework automatically captures and attaches:
 
-- a **screenshot** → `screenshots/`
-- the **page source** (HTML) → `logs/`
-- the current **URL** and a log line → `logs/test_run.log`
+- a **screenshot** → `reports/screenshots/`
+- the **page source** (HTML) → `reports/logs/`
+- the current **URL** and a log line → `reports/logs/test_run.log`
 
 Screenshots and page source are also attached to the Allure report for each
 failed test.
@@ -180,9 +175,12 @@ with `gh workflow run <file> --ref <branch>`:
 
 | Workflow | Runs |
 |---|---|
-| `suite-admin.yml` | Admin Portal full suite (one parallel job per module), or targeted: `-f test_path="<path> <path>"` runs each path as a parallel job |
+| `suite-admin.yml` | Admin Portal full suite (one parallel job per module), or targeted: `-f test_path="<path> <path>"` runs each path as a parallel job; join paths with commas (no spaces) to run them in one job, which tests sharing a managed record need |
+| `suite-admin-aws.yml` | Same as `suite-admin.yml`, on the EC2 runner |
 | `suite-admin-smoke.yml` | Admin Portal smoke (`-m smoke`) |
+| `run-wash-packages.yml` | Only the wash_packages module |
 | `suite-superadmin-github.yml`, `suite-superadmin-aws.yml` | Superadmin full suite on GitHub-hosted / EC2 runners (optional `test_path` to run specific tests) |
+| `suite-superadmin.yml` | Superadmin full suite, runner chosen at dispatch |
 | `suite-superadmin-smoke.yml` | Superadmin smoke (choose `ubuntu-latest` or `self-hosted`) |
 | `suite-prod-smoke.yml`, `suite-superadmin-prod-smoke.yml` | Read-only production smoke |
 
@@ -246,22 +244,19 @@ data accumulation, and parallel-safe as long as each test owns its own record.
 2. Have mutating tests request the `managed_widget` fixture instead of
    `create_*_if_missing`. Teardown is automatic.
 
-Each feature is ~30–50 lines to the same contract — see the rollout checklist
-below.
+Each feature is ~30–50 lines to the same contract.
 
 ### Rollout status
 
-| Feature            | Managed fixture |
-| ------------------ | --------------- |
-| memberships        | ✅ done (reference) |
-| discounts          | ✅ done |
-| service_categories | ✅ done (rename-reset) |
-| gift_cards         | ☐ |
-| coupon_packages    | ☐ |
-| wash_extras        | ☐ (UI delete available) |
-| wash_packages      | ☐ |
-| wash_books         | ☐ |
-| sites              | ⛔ blocked — page object has **no edit and no delete**, so a record can neither be reset nor removed. Needs an `open_edit_site`/`update_site` method (or a backend delete API). Today its tests create incrementing `VK AL0x` sites with no cleanup. |
+| Fixture type | Modules |
+| ------------ | ------- |
+| Shared engine (`managed_resource`) | memberships (reference), discounts, service_categories, gift_cards, coupon_packages, wash_extras, wash_books, custom_services |
+| Own `managed_*` fixture in the module's `conftest.py` | wash_packages, sites, customers, users, user_roles, employees, bank_drop, kiosk_settings, pos_settings, tunnel_settings, gas_pump_settings |
+
+## Ticket QA log
+
+Results of manually tested tickets, and whether each one should be automated, are recorded in
+[`docs/ticket_automation_log.md`](docs/ticket_automation_log.md).
 
 ## Roadmap / Known Limitations
 

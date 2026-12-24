@@ -1,5 +1,9 @@
 # Test Coverage Matrix — Admin Portal
 
+> **Historical.** Snapshot from 2026-06-15, based on a test-case sheet that has since been
+> replaced. Current coverage is in
+> [`admin_test_coverage.md`](admin_test_coverage.md).
+
 Source of truth: **Services_Automation_Master_v2** Google Sheet
 (tabs: `ServiceCategories`, `Membership`, `Discounts_Master`).
 
