@@ -81,13 +81,20 @@ def test_edit_discount_start_date_persists(managed_discount):
 def test_edit_discount_end_date_persists(managed_discount):
 
     page = managed_discount
+    # reset_managed_discount() now resets the end date to END_DAY/END_TIME
+    # on every setup (so a stale end never blocks the start-date picker —
+    # see conftest.py), so setting it to that same value here would be a
+    # no-op save that the native UI blocks. Use a different day so this
+    # actually exercises a change.
+    new_end_day = "20"
 
     page.open_edit_discount(MANAGED_DISCOUNT)
-    page.set_discount_end(END_DAY, END_TIME)
+    page.set_discount_end(new_end_day, END_TIME)
     page.click_save_discount()
     page.wait_for_list_loaded()
     page.open_edit_discount(MANAGED_DISCOUNT)
 
+    assert "/20/" in page.get_discount_end_value()
     assert END_TIME in page.get_discount_end_value()
 
 
@@ -100,7 +107,14 @@ def test_edit_discount_category_assignment_persists(managed_discount):
     page.open_edit_discount(MANAGED_DISCOUNT)
     page.select_service_category(SERVICE_CATEGORY, REQUESTED_SERVICE_CATEGORY)
     page.click_save_discount()
-    page.wait_for_list_loaded()
+    # SERVICE_CATEGORY and REQUESTED_SERVICE_CATEGORY are the same value
+    # (conftest.py) and the managed discount is already assigned to it, so
+    # this selection is always a no-op save — the native UI blocks it
+    # rather than silently re-saving like the old iframe form did.
+    if page.discount_form_has_no_changes():
+        page.cancel_edit_discount()
+    else:
+        page.wait_for_list_loaded()
     page.open_edit_discount(MANAGED_DISCOUNT)
 
     assert page.get_selected_service_category() != ""

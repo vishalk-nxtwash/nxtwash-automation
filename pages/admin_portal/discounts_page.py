@@ -5,7 +5,6 @@ from selenium.common.exceptions import NoSuchElementException
 from selenium.common.exceptions import StaleElementReferenceException
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -16,22 +15,22 @@ from pages.common.base_page import SELECT_ALL_KEY
 
 class DiscountsPage(BasePage):
 
-    # Native list heading reads "Discounts (N)" — same element doubles as the
-    # live filter-result count (no more separate panel-footer amount).
-    PAGE_HEADING = (
-        By.XPATH,
-        "//div[contains(@class,'text-xl/5') and starts-with(normalize-space(),'Discounts (')]"
-    )
+    @property
+    def PAGE_HEADING(self):
+        """Native list heading "Discounts (N)" — doubles as the live
+        filter-result count (no more separate panel-footer amount)."""
+        return self.heading_count_locator("Discounts")
+
+    @property
+    def DOWNLOAD_BUTTON(self):
+        return self.lucide_icon_button_locator("download")
+
     SEARCH_INPUT = (By.NAME, "discountName")
     FILTER_BUTTON = (
         By.XPATH,
         "//button[contains("
         "translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')"
         ",'filter by')]"
-    )
-    DOWNLOAD_BUTTON = (
-        By.XPATH,
-        "//button[.//*[contains(@class,'lucide-download')]]"
     )
     ADD_DISCOUNT_BUTTON = (
         By.XPATH,
@@ -93,10 +92,12 @@ class DiscountsPage(BasePage):
     ACTIVE_SWITCH = (By.NAME, "isActive")
     ALL_LOCATIONS_SWITCH = (By.NAME, "applyToAllSites")
     LOCATION_ROWS = (By.XPATH, "//tbody/tr[.//input[@type='checkbox']]")
+    # react-select's own prefix here is "nxt-select", not "form-select" —
+    # match generically so a future prefix change doesn't repeat this.
     SELECTED_CATEGORY = (
         By.XPATH,
         "//*[normalize-space()='Select service category']"
-        "/following::*[contains(@class,'form-select__single-value')][1]"
+        "/following::*[contains(@class,'single-value')][1]"
     )
 
     def wait_for_list_loaded(self):
@@ -260,17 +261,10 @@ class DiscountsPage(BasePage):
 
     def set_active_discount_filter(self, on):
         """Set the filter panel 'Active discount' switch to the desired state."""
-        checkbox = self.wait.until(
-            EC.presence_of_element_located(self.ACTIVE_FILTER_SWITCH)
-        )
-        if checkbox.is_selected() != on:
-            label = checkbox.find_element(By.XPATH, "./ancestor::label[1]")
-            ActionChains(self.driver).move_to_element(label).click(label).perform()
-            self.wait.until(
-                lambda driver: driver.find_element(
-                    *self.ACTIVE_FILTER_SWITCH
-                ).is_selected() == on
-            )
+        if on:
+            self.ensure_checkbox_toggle_on(self.ACTIVE_FILTER_SWITCH)
+        else:
+            self.ensure_checkbox_toggle_off(self.ACTIVE_FILTER_SWITCH)
 
     def select_filter_site(self, site_name=None):
         """Pick a site in the filter panel (first option if name omitted).
@@ -302,11 +296,7 @@ class DiscountsPage(BasePage):
 
     def get_filter_result_count(self):
         """Return the live 'Discounts (N)' count from the page heading."""
-        text = self.wait.until(
-            EC.visibility_of_element_located(self.PAGE_HEADING)
-        ).text
-        match = re.search(r"\d+", text)
-        return int(match.group()) if match else 0
+        return self.get_heading_count(self.PAGE_HEADING)
 
     def apply_filters(self):
         """Apply the configured filters and wait for the grid to refresh.
@@ -384,25 +374,26 @@ class DiscountsPage(BasePage):
         )
         return element.get_attribute("value")
 
+    # The discount name input has no "required" attribute and never engages
+    # native constraint validation (checkValidity() is always true,
+    # validationMessage always empty) — errors render as plain red text
+    # under the field instead.
+    DISCOUNT_NAME_ERROR = (
+        By.XPATH,
+        "//*[contains(@class,'text-red-500') and "
+        "contains(normalize-space(),'Discount name')]"
+    )
+
     def get_discount_name_validation_message(self):
-        """Return native validation message for discount name input."""
-        element = self.wait.until(
-            EC.visibility_of_element_located(self.DISCOUNT_NAME_INPUT)
-        )
-        return self.driver.execute_script(
-            "return arguments[0].validationMessage;",
-            element
-        )
+        """Return the visible validation error for discount name, if any."""
+        for el in self.driver.find_elements(*self.DISCOUNT_NAME_ERROR):
+            if el.is_displayed() and el.text.strip():
+                return el.text.strip()
+        return ""
 
     def discount_name_input_is_valid(self):
-        """Return native validity state for discount name input."""
-        element = self.wait.until(
-            EC.visibility_of_element_located(self.DISCOUNT_NAME_INPUT)
-        )
-        return self.driver.execute_script(
-            "return arguments[0].checkValidity();",
-            element
-        )
+        """Return whether discount name currently shows no validation error."""
+        return self.get_discount_name_validation_message() == ""
 
     def open_service_category_dropdown(self):
         """Click the service category combobox to open its dropdown."""
@@ -533,18 +524,7 @@ class DiscountsPage(BasePage):
             )
 
         row = rows[row_index]
-        # This control isn't searchable (only Amount/Percentage, no typed
-        # filtering needed), so react-select renders its input as a
-        # near-zero-size DummyInput — clicking it directly raises
-        # ElementNotInteractableException. Click the value-container it
-        # sits in instead, which is the real, properly-sized click target.
-        value_container = row.find_element(
-            By.XPATH, ".//div[contains(@class,'value-container')]"
-        )
-        self.driver.execute_script(
-            "arguments[0].scrollIntoView({block:'center'});", value_container
-        )
-        value_container.click()
+        self.click_select_value_container(row)
         option = WebDriverWait(self.driver, 20).until(
             lambda d: self._find_react_option(discount_type)
         )
@@ -629,41 +609,21 @@ class DiscountsPage(BasePage):
         for discount_input in blank_inputs:
             discount_input.send_keys("0")
 
-    def switch_is_on(self, locator):
-        """Return whether a checkbox-style switch is on."""
-        checkbox = self.wait.until(EC.presence_of_element_located(locator))
-        return checkbox.is_selected()
-
-    def ensure_switch_on(self, locator):
-        """Turn a checkbox-style switch on if needed.
-
-        The checkbox itself is visually hidden (zero-size) — toggled via its
-        wrapping <label>, same as the list filter panel's Active discount
-        switch.
-        """
-        checkbox = self.wait.until(EC.presence_of_element_located(locator))
-        if not checkbox.is_selected():
-            label = checkbox.find_element(By.XPATH, "./ancestor::label[1]")
-            ActionChains(self.driver).move_to_element(label).click(label).perform()
-            self.wait.until(
-                lambda driver: driver.find_element(*locator).is_selected()
-            )
-
     def active_switch_is_on(self):
         """Return whether Active discount switch is on."""
-        return self.switch_is_on(self.ACTIVE_SWITCH)
+        return self.checkbox_toggle_is_on(self.ACTIVE_SWITCH)
 
     def all_locations_switch_is_on(self):
         """Return whether Allow discount at all locations switch is on."""
-        return self.switch_is_on(self.ALL_LOCATIONS_SWITCH)
+        return self.checkbox_toggle_is_on(self.ALL_LOCATIONS_SWITCH)
 
     def ensure_active_switch_on(self):
         """Turn Active discount on if needed."""
-        self.ensure_switch_on(self.ACTIVE_SWITCH)
+        self.ensure_checkbox_toggle_on(self.ACTIVE_SWITCH)
 
     def ensure_all_locations_switch_on(self):
         """Turn Allow discount at all locations on if needed."""
-        self.ensure_switch_on(self.ALL_LOCATIONS_SWITCH)
+        self.ensure_checkbox_toggle_on(self.ALL_LOCATIONS_SWITCH)
 
     def _click_calendar_day(self, day):
         """Click a day cell in the react-day-picker popover by its full aria-label.
@@ -755,15 +715,11 @@ class DiscountsPage(BasePage):
     def discount_form_has_no_changes(self):
         """Return whether Save just showed the native 'No changes to save' toast.
 
-        New behaviour on the native UI: clicking Save on a form that is
-        already identical to the saved record shows this toast and does
-        not navigate anywhere (the old legacy iframe form just re-saved
-        silently). A managed-fixture reset that finds the record already
-        at baseline hits this every time, so callers must treat it as a
-        successful no-op rather than waiting for a navigation that will
-        never come.
+        A managed-fixture reset that finds the record already at baseline
+        hits this every time, so callers must treat it as a successful
+        no-op rather than waiting for a navigation that will never come.
         """
-        return "No changes to save" in self.get_body_text()
+        return self.form_has_no_changes()
 
     def cancel_edit_discount(self):
         """Click Cancel to leave the create/edit form and return to the list."""
@@ -792,13 +748,7 @@ class DiscountsPage(BasePage):
         barcode = re.sub(r"[^A-Za-z0-9]", "", discount_name or "").upper()[:20]
         if not barcode:
             return
-        element.click()
-        element.send_keys(barcode)
-        self.wait.until(
-            lambda driver: driver.find_element(
-                *self.BARCODE_INPUT
-            ).get_attribute("value") == barcode
-        )
+        self.fill_if_blank(self.BARCODE_INPUT, barcode)
 
     def fill_discount_form(
         self,
@@ -891,23 +841,13 @@ class DiscountsPage(BasePage):
         self.wait.until(EC.presence_of_element_located(self.PERCENTAGE_TYPE_OPTION))
         return self._is_discount_type_selected(self.PERCENTAGE_TYPE_OPTION)
 
-    def ensure_switch_off(self, locator):
-        """Turn a checkbox-style switch off if needed (see ensure_switch_on)."""
-        checkbox = self.wait.until(EC.presence_of_element_located(locator))
-        if checkbox.is_selected():
-            label = checkbox.find_element(By.XPATH, "./ancestor::label[1]")
-            ActionChains(self.driver).move_to_element(label).click(label).perform()
-            self.wait.until(
-                lambda driver: not driver.find_element(*locator).is_selected()
-            )
-
     def ensure_active_switch_off(self):
         """Turn Active discount switch off if needed."""
-        self.ensure_switch_off(self.ACTIVE_SWITCH)
+        self.ensure_checkbox_toggle_off(self.ACTIVE_SWITCH)
 
     def ensure_all_locations_switch_off(self):
         """Turn Allow discount at all locations switch off if needed."""
-        self.ensure_switch_off(self.ALL_LOCATIONS_SWITCH)
+        self.ensure_checkbox_toggle_off(self.ALL_LOCATIONS_SWITCH)
 
     def _get_date_input_by_index(self, index):
         """Return a date input element by zero-based index."""
