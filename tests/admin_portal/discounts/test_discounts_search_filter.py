@@ -42,6 +42,16 @@ def test_discounts_partial_search(managed_default_discount):
 @allure.title("DS-FLT-001 Filter by active shows only active discounts")
 @pytest.mark.regression
 @pytest.mark.visual
+@pytest.mark.xfail(
+    reason=(
+        "Discounts moved off the legacy iframe to a native UI (CI run 52473273107 "
+        "investigation, 2026-12-29): the grid no longer has an Active/Inactive "
+        "status column, so get_visible_discount_statuses() has nothing to read, "
+        "and the 'Reset all' button now reads 'Reset filters'. Pending product "
+        "confirmation of the new status signal. Remove xfail once resolved."
+    ),
+    strict=False,
+)
 def test_discounts_filter_active_shows_only_active(browser, screenshot):
 
     discounts_page = open_discounts_page(browser)
@@ -135,6 +145,16 @@ def test_discounts_search_finds_updated_name(managed_discount):
 @allure.title("DS-FLT-003 Filter active + site")
 @allure.severity(allure.severity_level.NORMAL)
 @pytest.mark.regression
+@pytest.mark.xfail(
+    reason=(
+        "Discounts moved off the legacy iframe to a native UI (CI run 52473273107 "
+        "investigation, 2026-12-29): the grid no longer has an Active/Inactive "
+        "status column, so get_visible_discount_statuses() has nothing to read. "
+        "Pending product confirmation of the new status signal. Remove xfail once "
+        "resolved."
+    ),
+    strict=False,
+)
 def test_discounts_filter_active_and_site(browser):
     discounts_page = open_discounts_page(browser)
     discounts_page.open_filter_panel()
@@ -151,6 +171,19 @@ def test_discounts_filter_active_and_site(browser):
 @allure.title("DS-FLT-004 Filter inactive + site")
 @allure.severity(allure.severity_level.NORMAL)
 @pytest.mark.regression
+@pytest.mark.xfail(
+    reason=(
+        "Discounts moved off the legacy iframe to a native UI (CI run 52473273107 "
+        "investigation, 2026-12-29): the grid no longer has an Active/Inactive "
+        "status column, so get_visible_discount_statuses() has nothing to read. "
+        "(Confirmed the Active-discount filter toggle itself still works — "
+        "verified against staging2's larger dataset, 30->53 records when toggled "
+        "off — staging's own dataset just had no inactive rows to show at the "
+        "time this was checked.) Pending product confirmation of the new status "
+        "signal. Remove xfail once resolved."
+    ),
+    strict=False,
+)
 def test_discounts_filter_inactive_and_site(browser):
     discounts_page = open_discounts_page(browser)
     discounts_page.open_filter_panel()

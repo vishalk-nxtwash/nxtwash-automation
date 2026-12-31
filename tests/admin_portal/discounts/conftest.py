@@ -71,7 +71,10 @@ def create_discount_if_missing(browser, discount_name=DISCOUNT_NAME):
             SERVICE_CATEGORY
         )
         discounts_page.click_save_discount()
-        discounts_page.wait_for_list_loaded()
+        if discounts_page.discount_form_has_no_changes():
+            discounts_page.cancel_edit_discount()
+        else:
+            discounts_page.wait_for_list_loaded()
         return discounts_page
 
     discounts_page.create_discount(
@@ -160,8 +163,21 @@ def reset_managed_discount(browser):
     discounts_page.select_amount_discount_type()
     discounts_page.ensure_active_switch_on()
     discounts_page.ensure_all_locations_switch_off()
+    # Reset dates too, end before start: the native date picker disables any
+    # start day after the current end value, so a stale end left over from a
+    # previous run's own date-editing test can make every day unpickable
+    # once "today" has drifted into a different month than that stale end.
+    # Both START_DAY/END_DAY resolve relative to the current real month (see
+    # _click_calendar_day), so resetting end first with the far-later day of
+    # the two is always satisfiable regardless of what was there before.
+    discounts_page.set_discount_end(END_DAY, END_TIME)
+    discounts_page.set_discount_start(START_DAY, START_TIME)
     discounts_page.click_save_discount()
-    discounts_page.wait_for_list_loaded()
+    if discounts_page.discount_form_has_no_changes():
+        # Already at baseline — nothing to persist, just leave the form.
+        discounts_page.cancel_edit_discount()
+    else:
+        discounts_page.wait_for_list_loaded()
 
     return discounts_page
 
@@ -202,7 +218,10 @@ def reset_managed_percentage_discount(browser):
     discounts_page.set_discount_amount(PERCENTAGE_AMOUNT)
     discounts_page.ensure_active_switch_on()
     discounts_page.click_save_discount()
-    discounts_page.wait_for_list_loaded()
+    if discounts_page.discount_form_has_no_changes():
+        discounts_page.cancel_edit_discount()
+    else:
+        discounts_page.wait_for_list_loaded()
 
     return discounts_page
 

@@ -107,6 +107,15 @@ def test_cmb_amount_all_locations_active(browser):
 
 @allure.title("DS-CMB-002 Amount + selected locations + active discount is created")
 @pytest.mark.regression
+@pytest.mark.xfail(
+    reason=(
+        "Discounts moved off the legacy iframe to a native UI (CI run 52473273107 "
+        "investigation, 2026-12-29): the grid no longer has an Active/Inactive "
+        "status column, so get_discount_status() has nothing to read. Pending "
+        "product confirmation of the new status signal. Remove xfail once resolved."
+    ),
+    strict=False,
+)
 def test_cmb_amount_selected_locations_active(browser):
 
     page = open_discounts_page(browser)
@@ -137,6 +146,15 @@ def test_cmb_percentage_all_locations_active(browser):
 
 @allure.title("DS-CMB-004 Percentage + selected locations + active discount is created")
 @pytest.mark.regression
+@pytest.mark.xfail(
+    reason=(
+        "Discounts moved off the legacy iframe to a native UI (CI run 52473273107 "
+        "investigation, 2026-12-29): the grid no longer has an Active/Inactive "
+        "status column, so get_discount_status() has nothing to read. Pending "
+        "product confirmation of the new status signal. Remove xfail once resolved."
+    ),
+    strict=False,
+)
 def test_cmb_percentage_selected_locations_active(browser):
 
     page = open_discounts_page(browser)
