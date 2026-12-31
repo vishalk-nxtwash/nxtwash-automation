@@ -857,6 +857,15 @@ class TestLaborShiftsKPI:
     )
     @pytest.mark.regression
     @pytest.mark.xdist_group("admin-shared-site-labor_shifts")
+    @pytest.mark.xfail(
+        reason=(
+            "LAB-KPI-012: mirror of LAB-EMP-003 — employee table shows 0 rows "
+            "despite summary reporting an active count. Automation=No in sheet "
+            "for both; BUG pending. Remove xfail once the product defect is "
+            "fixed."
+        ),
+        strict=False,
+    )
     def test_employee_summary_matches_table_count(self, lab_page):
         # LAB-EMP-003 is the mirror defect — employee table shows 0 rows despite summary
         # reporting 1 active. Automation=No in sheet for both; included as xfail.
@@ -1269,3 +1278,29 @@ class TestSingleDaySync(SingleDaySyncMixin):
     """
 
     SDM_TC_PREFIX = "LAB-SDM"
+
+    @pytest.mark.regression
+    def test_modal_single_day_changes_date_field(self, sdm_single_day):
+        """Override — the mixin's version is a tautology here (it OR's in
+        modal_single_day_is_checked(), which the fixture already guarantees,
+        so it never meaningfully fails). enter_date_range() is also a no-op
+        on this page (direct typing into the date input isn't accepted).
+        The real, verified signal: in single-day mode, one calendar click
+        collapses the date value to a bare single date instead of starting
+        a two-click range — see click_calendar_day().
+        """
+        allure.dynamic.title(
+            "%s-002 Checking modal single day collapses date selection to a "
+            "single date" % self.SDM_TC_PREFIX
+        )
+        page = sdm_single_day
+        assert page.modal_single_day_is_checked(), (
+            "Single day checkbox not checked after check_modal_single_day()"
+        )
+        page.click_date_range_input()
+        page.click_calendar_day(15)
+        date_val = page.get_date_range_value()
+        assert " - " not in date_val, (
+            "Single day mode did not collapse date selection to a single date. "
+            "Got: '%s'" % date_val
+        )

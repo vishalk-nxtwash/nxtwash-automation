@@ -1,3 +1,4 @@
+import datetime
 import re
 import time
 
@@ -558,6 +559,35 @@ class LaborShiftsPage(BasePage):
             time.sleep(0.5)
         except TimeoutException:
             pass
+
+    def click_calendar_day(self, day):
+        """Click a day in the currently-open calendar (react-dates, two month
+        tables side by side: table[@role='grid'], captioned by a separate
+        element referenced via aria-labelledby — no month/year on the table
+        itself). Resolves against the current real month, same "whichever
+        month is first/currently displayed" assumption used elsewhere in
+        this suite for date pickers with no built-in page navigation here.
+        """
+        month_name = datetime.date.today().strftime("%B")
+        tables = self.driver.find_elements(By.XPATH, "//table[@role='grid']")
+        for table in tables:
+            labelledby = table.get_attribute("aria-labelledby")
+            if not labelledby:
+                continue
+            try:
+                label_el = self.driver.find_element(By.ID, labelledby)
+            except Exception:
+                continue
+            if month_name in label_el.text:
+                cell = table.find_element(
+                    By.XPATH, ".//td[@role='gridcell'][normalize-space()='%s']" % int(day)
+                )
+                button = cell.find_element(By.XPATH, ".//button")
+                self.driver.execute_script("arguments[0].click();", button)
+                return
+        raise AssertionError(
+            "Could not find a calendar month table captioned '%s'" % month_name
+        )
 
     def calendar_picker_visible(self):
         """Return True if a calendar widget is visible after clicking the date field."""
