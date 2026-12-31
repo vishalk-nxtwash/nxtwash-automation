@@ -1,3 +1,4 @@
+import datetime
 import time
 
 from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
@@ -338,6 +339,42 @@ class CashReportPage(BasePage):
             arguments[0].dispatchEvent(new Event('change', { bubbles: true }));
         """, el, combined)
         time.sleep(0.3)
+
+    def click_date_range_input(self):
+        """Click the date range input to open the calendar picker."""
+        el = self.wait.until(EC.element_to_be_clickable(self.DATE_RANGE_INPUT))
+        self.driver.execute_script("arguments[0].click();", el)
+        time.sleep(0.5)
+
+    def click_calendar_day(self, day):
+        """Click a day in the currently-open calendar (react-dates, two month
+        tables side by side: table[@role='grid'], captioned by a separate
+        element referenced via aria-labelledby — no month/year on the table
+        itself; same shared "ReportsHeader" datepicker component as
+        labor_shifts). Resolves against the current real month, same
+        "whichever month is first/currently displayed" assumption used
+        elsewhere in this suite for date pickers with no page navigation.
+        """
+        month_name = datetime.date.today().strftime("%B")
+        tables = self.driver.find_elements(By.XPATH, "//table[@role='grid']")
+        for table in tables:
+            labelledby = table.get_attribute("aria-labelledby")
+            if not labelledby:
+                continue
+            try:
+                label_el = self.driver.find_element(By.ID, labelledby)
+            except Exception:
+                continue
+            if month_name in label_el.text:
+                cell = table.find_element(
+                    By.XPATH, ".//td[@role='gridcell'][normalize-space()='%s']" % int(day)
+                )
+                button = cell.find_element(By.XPATH, ".//button")
+                self.driver.execute_script("arguments[0].click();", button)
+                return
+        raise AssertionError(
+            "Could not find a calendar month table captioned '%s'" % month_name
+        )
 
     # ── Single day mode ───────────────────────────────────────────────────────
 

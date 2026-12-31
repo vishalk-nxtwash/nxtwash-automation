@@ -336,6 +336,33 @@ class TestSingleDayMode(SingleDaySyncMixin):
 
     SDM_TC_PREFIX = "CSH-SDM"
 
+    @pytest.mark.regression
+    def test_modal_single_day_changes_date_field(self, sdm_single_day):
+        """Override — the mixin's version is a tautology here (it OR's in
+        modal_single_day_is_checked(), which the fixture already guarantees,
+        so it never meaningfully fails). enter_date_range() also never
+        touches the real UI on this page — it JS-injects a literal
+        "start - end" string into the input instead of driving the
+        calendar. The real, verified signal: in single-day mode, one
+        calendar click collapses the date value to a bare single date
+        instead of starting a two-click range — see click_calendar_day().
+        """
+        allure.dynamic.title(
+            "%s-002 Checking modal single day collapses date selection to a "
+            "single date" % self.SDM_TC_PREFIX
+        )
+        page = sdm_single_day
+        assert page.modal_single_day_is_checked(), (
+            "Single day checkbox not checked after check_modal_single_day()"
+        )
+        page.click_date_range_input()
+        page.click_calendar_day(15)
+        date_val = page.get_date_range_value()
+        assert " - " not in date_val, (
+            "Single day mode did not collapse date selection to a single date. "
+            "Got: '%s'" % date_val
+        )
+
     @pytest.mark.skip(reason="Manual check required — PAGE_BAR_SINGLE_DAY_CHECKBOX locator unconfirmed via DevTools")
     def test_modal_sdm_syncs_to_page_bar(self, sdm_single_day):
         super().test_modal_sdm_syncs_to_page_bar(sdm_single_day)
