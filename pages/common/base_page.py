@@ -1,3 +1,4 @@
+import re
 import sys
 import time
 
@@ -7,6 +8,7 @@ from selenium.common.exceptions import (
     StaleElementReferenceException,
     WebDriverException,
 )
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
@@ -582,3 +584,113 @@ class BasePage:
             "contains(normalize-space(),'Prev')]"
         )
         return any(c.is_displayed() for c in candidates)
+
+    # ── Native admin UI helpers (post legacy-iframe migration) ──────────────────
+    #
+    # Several Admin Portal modules have moved off their legacy iframe onto a
+    # native React UI (Discounts first; Memberships and Employees followed
+    # the same pattern — more modules are expected). These helpers capture
+    # the concrete conventions that recur across every one of them, found
+    # while migrating Discounts, so the next migrated module's page object
+    # reuses them instead of reimplementing the same logic again.
+
+    def heading_count_locator(self, entity_name):
+        """Build the locator for a native list page's "<Entity> (N)" heading.
+
+        This same element doubles as the live filter-result count on these
+        pages — there is no separate panel-footer amount.
+        """
+        return (
+            By.XPATH,
+            "//div[contains(@class,'text-xl/5') and "
+            "starts-with(normalize-space(),'%s (')]" % entity_name
+        )
+
+    def get_heading_count(self, heading_locator):
+        """Return the N from a native list page's "<Entity> (N)" heading."""
+        text = self.wait.until(
+            EC.visibility_of_element_located(heading_locator)
+        ).text
+        match = re.search(r"\d+", text)
+        return int(match.group()) if match else 0
+
+    def lucide_icon_button_locator(self, icon_name):
+        """Build the locator for a button identified only by a lucide icon
+        (e.g. 'download', 'pencil') — these carry no stable button text."""
+        return (
+            By.XPATH,
+            "//button[.//*[contains(@class,'lucide-%s')]]" % icon_name
+        )
+
+    def checkbox_toggle_is_on(self, locator):
+        """Return whether a checkbox-style toggle is on.
+
+        Native toggles on these pages are a plain <input type="checkbox">
+        wrapped by a <label> — visually hidden (zero-size), not an Inovua
+        role="switch". Read via is_selected(), not an aria-checked attribute.
+        """
+        checkbox = self.wait.until(EC.presence_of_element_located(locator))
+        return checkbox.is_selected()
+
+    def ensure_checkbox_toggle_on(self, locator):
+        """Turn a checkbox-style toggle on if needed (see checkbox_toggle_is_on)."""
+        self._ensure_checkbox_toggle(locator, True)
+
+    def ensure_checkbox_toggle_off(self, locator):
+        """Turn a checkbox-style toggle off if needed (see checkbox_toggle_is_on)."""
+        self._ensure_checkbox_toggle(locator, False)
+
+    def _ensure_checkbox_toggle(self, locator, desired):
+        checkbox = self.wait.until(EC.presence_of_element_located(locator))
+        if checkbox.is_selected() != desired:
+            label = checkbox.find_element(By.XPATH, "./ancestor::label[1]")
+            ActionChains(self.driver).move_to_element(label).click(label).perform()
+            self.wait.until(
+                lambda driver: driver.find_element(*locator).is_selected() == desired
+            )
+
+    def click_select_value_container(self, root_element):
+        """Click a non-searchable react-select's value-container, not its input.
+
+        A non-searchable react-select (no typed filtering — e.g. a 2-option
+        dropdown) renders its input as a near-zero-size DummyInput;
+        clicking it directly raises ElementNotInteractableException. The
+        value-container it sits inside is the real, properly-sized target.
+        """
+        value_container = root_element.find_element(
+            By.XPATH, ".//div[contains(@class,'value-container')]"
+        )
+        self.driver.execute_script(
+            "arguments[0].scrollIntoView({block:'center'});", value_container
+        )
+        value_container.click()
+
+    def fill_if_blank(self, locator, value):
+        """Fill a text field only if it is currently empty.
+
+        For a new required field added to a native form (e.g. Discounts'
+        and Memberships' Barcode) that is blank on existing/pre-migration
+        records but already populated when editing — filling only when
+        blank keeps the create and edit paths sharing one call site.
+        """
+        element = self.wait.until(EC.visibility_of_element_located(locator))
+        if element.get_attribute("value"):
+            return
+        element.click()
+        element.send_keys(value)
+        self.wait.until(
+            lambda driver: driver.find_element(*locator).get_attribute("value")
+            == value
+        )
+
+    def form_has_no_changes(self):
+        """Return whether Save just showed the native "No changes to save" toast.
+
+        Clicking Save on a native form that is already identical to the
+        saved record shows this toast and does not navigate anywhere (the
+        old legacy iframe form just re-saved silently). A managed-fixture
+        reset that finds the record already at baseline hits this every
+        time — callers must treat it as a successful no-op, not wait for a
+        navigation that will never come.
+        """
+        return "No changes to save" in self.get_body_text()
