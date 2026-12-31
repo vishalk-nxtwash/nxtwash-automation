@@ -1635,23 +1635,23 @@ class TestSingleDayMode:
         self.page = rvo_single_day
 
     @allure.story("Date Filter")
-    @allure.title("RVO-DTE-013 Checking Single day changes label to 'Select date' and field to single-date input")
+    @allure.title("RVO-DTE-013 Checking Single day constrains date selection to a single date")
     @pytest.mark.regression
     @pytest.mark.xdist_group("admin-shared-site-revenue_overview")
     def test_single_day_changes_label_and_field(self):
         assert self.page.single_day_is_checked(), (
             "Single day checkbox not checked by fixture"
         )
-        placeholder = self.page.date_range_input_placeholder()
-        # In single-day mode the placeholder changes from 'Select range of dates'
-        # to a single-date placeholder; accept any placeholder without 'range'.
-        assert (
-            "range" not in placeholder.lower()
-            or "select date" in placeholder.lower()
-            or placeholder == ""
-        ), (
-            "Placeholder did not change to single-date in single-day mode. Got: '%s'"
-            % placeholder
+        # The placeholder/label never change in any state (checked or not,
+        # empty or a full-month range) — confirmed live. Single day mode's
+        # only observable effect is on the calendar: one click sets a bare
+        # single date instead of starting a two-click range.
+        self.page.open_date_range_picker()
+        self.page._calendar_click_day(15)
+        value = self.page.get_date_range_value()
+        assert " - " not in value, (
+            "Single day mode did not collapse date selection to a single date. "
+            "Got: '%s'" % value
         )
         assert page_has_no_broken_state(self.page)
 
