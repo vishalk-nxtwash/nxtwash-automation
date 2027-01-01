@@ -402,6 +402,39 @@ class WashExtrasPage(BasePage):
         self.driver.execute_script("arguments[0].click();", remove_button)
         self.wait.until(lambda driver: not self.discount_is_selected(discount_name))
 
+    def set_only_applicable_discount(self, discount_name):
+        """Leave exactly one discount selected, removing any others first.
+
+        With two or more selected, the control shows one chip and folds the
+        rest into "+ N", so a discount left on the record by someone else
+        hides the one being selected.
+        """
+        # Saved discounts load shortly after the tab opens. No chip within the
+        # wait means the record has none.
+        try:
+            WebDriverWait(self.driver, 5).until(
+                lambda driver: self.get_selected_discount_names()
+            )
+        except TimeoutException:
+            pass
+
+        if self.get_selected_discount_names() == [discount_name]:
+            return
+
+        # Removing a chip can reveal one that was folded, so re-read each time.
+        for _ in range(50):
+            names = [
+                name for name in self.get_selected_discount_names()
+                if not name.startswith("+")
+            ]
+            if not names:
+                break
+            self.remove_selected_discount(names[0])
+        else:
+            raise AssertionError("Could not clear the applicable discounts")
+
+        self.select_applicable_discount(discount_name)
+
     def replace_applicable_discount(self, old_discount_name, new_discount_name):
         """Replace one applicable discount with another."""
         self.remove_selected_discount(old_discount_name)
