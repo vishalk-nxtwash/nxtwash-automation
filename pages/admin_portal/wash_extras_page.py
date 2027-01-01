@@ -361,8 +361,26 @@ class WashExtrasPage(BasePage):
             )
         ) > 0
 
+    def _wait_for_existing_discount_chips(self):
+        """Wait for already-selected discount chips to finish rendering.
+
+        open_discount_settings() only waits for the combobox control itself,
+        not for chips already on the record — checking discount_is_selected()
+        right after can read False on that race and fall through to
+        re-selecting an option the dropdown won't offer (already selected),
+        hanging until timeout. No chip within the wait means the record
+        genuinely has none.
+        """
+        try:
+            WebDriverWait(self.driver, 5).until(
+                lambda driver: self.get_selected_discount_names()
+            )
+        except TimeoutException:
+            pass
+
     def select_applicable_discount(self, discount_name):
         """Select a discount if it is not already selected."""
+        self._wait_for_existing_discount_chips()
         if self.discount_is_selected(discount_name):
             return
 
@@ -409,14 +427,7 @@ class WashExtrasPage(BasePage):
         rest into "+ N", so a discount left on the record by someone else
         hides the one being selected.
         """
-        # Saved discounts load shortly after the tab opens. No chip within the
-        # wait means the record has none.
-        try:
-            WebDriverWait(self.driver, 5).until(
-                lambda driver: self.get_selected_discount_names()
-            )
-        except TimeoutException:
-            pass
+        self._wait_for_existing_discount_chips()
 
         if self.get_selected_discount_names() == [discount_name]:
             return
