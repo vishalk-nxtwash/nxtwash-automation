@@ -392,7 +392,11 @@ class TestRedemptionsDateFilter:
             time.sleep(1.5)
         date_val = rdm_modal.get_date_range_value()
         assert date_val, "Date range field not populated after selecting 'Last month'"
-        assert str(datetime.date.today().year) in date_val, (
+        # "Last month" in January is December of the *previous* year, so the
+        # current year is the wrong thing to check for — it fails every January.
+        first_this_month = datetime.date.today().replace(day=1)
+        last_month_year = (first_this_month - datetime.timedelta(days=1)).year
+        assert str(last_month_year) in date_val, (
             "Expected year not in date range value: '%s'" % date_val
         )
         assert page_has_no_broken_state(rdm_modal)
@@ -413,10 +417,12 @@ class TestRedemptionsDateFilter:
         assert date_val, "Date range field empty after selecting '%s'" % preset
         expected_start, _ = compute_preset_date_range(preset)
         if expected_start:
-            assert (
-                expected_start in date_val
-                or str(datetime.date.today().year) in date_val
-            ), (
+            # The fallback checks the YEAR THE PRESET ITSELF FALLS IN (parsed
+            # from the correctly-computed expected_start), not today's year:
+            # "Last week"/"Last month" can fall in the previous year during
+            # the first days of January, when today's year would be wrong.
+            expected_year = expected_start.split("/")[-1]
+            assert expected_start in date_val or expected_year in date_val, (
                 "Expected date '%s' not found in field value '%s' for preset '%s'"
                 % (expected_start, date_val, preset)
             )

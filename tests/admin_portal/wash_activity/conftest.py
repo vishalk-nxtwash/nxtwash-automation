@@ -116,7 +116,12 @@ def compute_preset_date_range(preset):
     """Return (start_str, end_str) for a named preset relative to today.
 
     TODO: confirm week-start convention (Sun vs Mon) — not yet verified for WAC.
-    Using Sunday-start to match Revenue Overview / Redemptions until confirmed.
+    Using Sunday-start tentatively. Do NOT assume this matches Redemptions:
+    Redemptions' own "Sunday, confirmed" note turned out to be wrong (it was
+    only backed by a preset whose dates never leave the current year) — CI
+    run 53186482101 showed Redemptions is actually Monday-start. WAC's own
+    "Last week" case is currently masked by an unrelated xfail (WAC-DTE-005,
+    timeout reason), so there's no live evidence here either way yet.
     """
     today = datetime.date.today()
     fmt = "%m/%d/%Y"
@@ -129,7 +134,6 @@ def compute_preset_date_range(preset):
         return d.strftime(fmt), d.strftime(fmt)
 
     if preset == "This week":
-        # TODO: confirm week-start convention (Sun vs Mon) for WAC.
         days_since_sunday = (today.weekday() + 1) % 7
         sunday = today - datetime.timedelta(days=days_since_sunday)
         return sunday.strftime(fmt), today.strftime(fmt)
