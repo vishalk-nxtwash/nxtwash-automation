@@ -74,7 +74,7 @@ def test_remove_assigned_discount_persists(browser):
     page = create_wash_extra_if_missing(browser)
     page.open_edit_extra(WASH_EXTRA_NAME)
     page.open_discount_settings()
-    page.select_applicable_discount(DISCOUNT_NAME)
+    page.set_only_applicable_discount(DISCOUNT_NAME)
     page.save_and_return_to_list()
 
     page.open_edit_extra(WASH_EXTRA_NAME)
