@@ -247,7 +247,11 @@ def test_changing_preset_auto_updates_date_range(rvo_modal):
     rvo_modal.select_date_preset("Last month")
     date_val = rvo_modal.get_date_range_value()
     assert date_val, "Date range field not populated after selecting 'Last month' preset"
-    assert str(datetime.date.today().year) in date_val, (
+    # "Last month" in January is December of the *previous* year, so the
+    # current year is the wrong thing to check for — it fails every January.
+    first_this_month = datetime.date.today().replace(day=1)
+    last_month_year = (first_this_month - datetime.timedelta(days=1)).year
+    assert str(last_month_year) in date_val, (
         "Expected year not in auto-populated date range: '%s'" % date_val
     )
     assert page_has_no_broken_state(rvo_modal)

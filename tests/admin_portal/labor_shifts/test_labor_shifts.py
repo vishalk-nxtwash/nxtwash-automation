@@ -531,7 +531,11 @@ class TestLaborShiftsDateFilter:
         lab_modal.select_date_preset("Last month")
         date_val = lab_modal.get_date_range_value()
         assert date_val, "Date range field not populated after selecting 'Last month'"
-        assert str(datetime.date.today().year) in date_val, (
+        # "Last month" in January is December of the *previous* year, so the
+        # current year is the wrong thing to check for — it fails every January.
+        first_this_month = datetime.date.today().replace(day=1)
+        last_month_year = (first_this_month - datetime.timedelta(days=1)).year
+        assert str(last_month_year) in date_val, (
             "Expected year not in populated date range: '%s'" % date_val
         )
         assert page_has_no_broken_state(lab_modal)
@@ -559,8 +563,9 @@ class TestLaborShiftsDateFilter:
     @pytest.mark.regression
     @pytest.mark.xdist_group("admin-shared-site-labor_shifts")
     def test_preset_populates_date_range(self, lab_modal, preset):
-        # TODO: confirm week-start convention (Sun vs Mon) — not confirmed for Labor & Shifts.
-        # Wash Activity also unconfirmed. Transactions = Monday, Revenue Overview/Redemptions = Sunday.
+        # Week-start = Monday, confirmed above (test_selecting_preset_fills_date_range
+        # block) via compute_preset_date_range() in conftest.py.
+        # Wash Activity is still unconfirmed. Transactions = Monday, Revenue Overview/Redemptions = Sunday.
         lab_modal.select_date_preset(preset)
         try:
             WebDriverWait(lab_modal.driver, 8).until(
@@ -574,9 +579,14 @@ class TestLaborShiftsDateFilter:
         )
         expected_start, _ = compute_preset_date_range(preset)
         if expected_start:
+            # The fallback checks the YEAR THE PRESET ITSELF FALLS IN (parsed
+            # from the correctly-computed expected_start), not today's year:
+            # "Last week"/"Last month" can fall in the previous year during
+            # the first days of January, when today's year would be wrong.
+            expected_year = expected_start.split("/")[-1]
             assert (
                 expected_start in date_val
-                or str(datetime.date.today().year) in date_val
+                or expected_year in date_val
             ), (
                 "Expected date '%s' not found in field value '%s' for preset '%s'"
                 % (expected_start, date_val, preset)

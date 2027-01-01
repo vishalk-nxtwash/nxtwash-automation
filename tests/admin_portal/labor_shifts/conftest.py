@@ -149,8 +149,9 @@ def page_has_no_broken_state(page):
 def compute_preset_date_range(preset):
     """Return (start_str, end_str) for a named preset relative to today.
 
-    TODO: confirm week-start convention (Sun vs Mon) — not confirmed for Labor & Shifts.
-    Using Sunday-start tentatively to match CDL / Card Declines until confirmed.
+    Week-start = Monday (confirmed for Labor & Shifts via CI run 53104611128's
+    'Last week' result: 'Monday, 12/21/2026 - Sunday, 12/27/2026' — unlike
+    CDL / Card Declines, which use Sunday-start).
     """
     today = datetime.date.today()
     fmt = "%m/%d/%Y"
@@ -163,16 +164,14 @@ def compute_preset_date_range(preset):
         return d.strftime(fmt), d.strftime(fmt)
 
     if preset == "This week":
-        days_since_sunday = (today.weekday() + 1) % 7
-        sunday = today - datetime.timedelta(days=days_since_sunday)
-        return sunday.strftime(fmt), today.strftime(fmt)
+        monday = today - datetime.timedelta(days=today.weekday())
+        return monday.strftime(fmt), today.strftime(fmt)
 
     if preset == "Last week":
-        days_since_sunday = (today.weekday() + 1) % 7
-        this_sunday = today - datetime.timedelta(days=days_since_sunday)
-        last_sunday = this_sunday - datetime.timedelta(days=7)
-        last_saturday = last_sunday + datetime.timedelta(days=6)
-        return last_sunday.strftime(fmt), last_saturday.strftime(fmt)
+        this_monday = today - datetime.timedelta(days=today.weekday())
+        last_monday = this_monday - datetime.timedelta(days=7)
+        last_sunday = last_monday + datetime.timedelta(days=6)
+        return last_monday.strftime(fmt), last_sunday.strftime(fmt)
 
     if preset == "This month":
         first = today.replace(day=1)
