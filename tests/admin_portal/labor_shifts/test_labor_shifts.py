@@ -1308,7 +1308,11 @@ class TestSingleDaySync(SingleDaySyncMixin):
             "Single day checkbox not checked after check_modal_single_day()"
         )
         page.click_date_range_input()
-        page.click_calendar_day(15)
+        # Click today's own day number, not a hardcoded day: day 15 is a
+        # future date whenever today falls on the 1st-14th of the month,
+        # and react-dates renders disabled future days with no <button>
+        # inside the cell, raising NoSuchElementException.
+        page.click_calendar_day(datetime.date.today().day)
         date_val = page.get_date_range_value()
         assert " - " not in date_val, (
             "Single day mode did not collapse date selection to a single date. "
