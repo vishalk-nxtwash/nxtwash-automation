@@ -41,6 +41,15 @@ class DiscountsPage(BasePage):
         "//*[contains(@class,'loading') or contains(@class,'spinner') or "
         "contains(@class,'skeleton')]"
     )
+    # Distinct from GRID_LOAD_MASK: a full-panel "fetching form data" spinner
+    # (no loading/spinner/skeleton class) that briefly covers the create/edit
+    # form right after it opens. A click landing before it clears raises
+    # ElementClickInterceptedException on the discount-name input.
+    FORM_LOADING_OVERLAY = (
+        By.XPATH,
+        "//div[contains(@class,'absolute') and contains(@class,'w-full') and "
+        "contains(@class,'h-full') and contains(@class,'bg-white')]"
+    )
     SAVE_DISCOUNT_BUTTON = (
         By.XPATH,
         "//button[normalize-space()='Save discount']"
@@ -125,6 +134,7 @@ class DiscountsPage(BasePage):
         """Wait until the create discount form is visible."""
         self.wait_visible_with_retry(self.DISCOUNT_NAME_INPUT)
         self.wait_clickable_with_retry(self.SAVE_DISCOUNT_BUTTON)
+        self.wait_for_form_overlay_gone()
 
     def wait_for_edit_loaded(self):
         """Wait until the edit discount form is visible."""
@@ -134,6 +144,19 @@ class DiscountsPage(BasePage):
             lambda driver: self.get_discount_name_value() != ""
         )
         self.wait_for_grid_idle()
+        self.wait_for_form_overlay_gone()
+
+    def wait_for_form_overlay_gone(self):
+        """Wait until the form's own loading overlay is not blocking clicks."""
+        def _gone(driver):
+            for el in driver.find_elements(*self.FORM_LOADING_OVERLAY):
+                try:
+                    if el.is_displayed():
+                        return False
+                except StaleElementReferenceException:
+                    continue
+            return True
+        WebDriverWait(self.driver, 45).until(_gone)
 
 
     def _set_input_value(self, element, value):

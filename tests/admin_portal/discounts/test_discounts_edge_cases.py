@@ -199,7 +199,18 @@ def test_discount_add_location_to_existing(managed_discount):
         page.select_location_discount_type_by_index(1, "Amount")
 
     page.click_save_discount()
-    page.wait_for_list_loaded()
+    # assign_location_by_index() is idempotent (no-op once a row is already
+    # checked), and the managed-discount fixture has no way to unassign a
+    # location (discounts can't be deleted/reset that way on staging) — so
+    # once a prior run has left both rows 0 and 1 permanently assigned,
+    # this save is a genuine no-op every time after. The native UI blocks
+    # a no-op save with a toast and never navigates back to the list, so
+    # wait_for_list_loaded() would hang until timeout. Same pattern as the
+    # edit-flow persistence tests: detect it and cancel instead of waiting.
+    if page.discount_form_has_no_changes():
+        page.cancel_edit_discount()
+    else:
+        page.wait_for_list_loaded()
     page.open_edit_discount(MANAGED_DISCOUNT)
 
     assert page.location_is_assigned_by_index(0) or page.location_is_assigned_by_index(1)
