@@ -1651,7 +1651,11 @@ class TestSingleDayMode:
         # only observable effect is on the calendar: one click sets a bare
         # single date instead of starting a two-click range.
         self.page.open_date_range_picker()
-        self.page._calendar_click_day(15)
+        # Click today's own day number, not a hardcoded day: day 15 is a
+        # future date (and disabled, per calendar_has_future_dates_disabled())
+        # whenever today falls on the 1st-14th of the month, which silently
+        # no-ops the click and leaves the default today-today selection.
+        self.page._calendar_click_day(datetime.date.today().day)
         value = self.page.get_date_range_value()
         assert " - " not in value, (
             "Single day mode did not collapse date selection to a single date. "
