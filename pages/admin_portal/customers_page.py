@@ -785,46 +785,41 @@ class CustomersPage(BasePage):
         return switch.is_selected()
 
     def _click_react_switch(self, switch, desired_checked):
-        """Toggle the react-switch outer span.
+        """Toggle a plain-checkbox switch, by the switch input's own name.
 
-        Uses HTMLElement.click() via JS — coordinate-independent. Waits for
-        aria-checked to hold a valid value before clicking (ensures the element
-        is fully rendered, not just present). Verifies state via aria-checked on
-        the wrapper — more authoritative than the hidden input's is_selected().
-        Retries up to 2 more times with increasing pauses.
+        Confirmed live: neither isActive nor allowInvoicing render an
+        aria-checked wrapper anymore — this method's original assumption.
+        Both are a plain <input type="checkbox"> at zero visual size
+        (confirmed: "opacity-0 w-0 h-0"), with a styled sibling <label> as
+        the actual clickable toggle. The old aria-checked lookup always
+        missed and fell through to a same-result fallback for the click,
+        but its *verification* step (_state_matches) had no such fallback
+        and silently always returned False — every call to this method
+        was retrying 3x before giving up unconfirmed, a bug masked until
+        now because the outer ensure_*_switch_on/off methods don't raise
+        when verification "fails" this way.
+
+        Re-finds the input fresh by name each time (not the passed-in
+        ``switch`` reference) since a click can trigger a re-render that
+        replaces the DOM node — same staleness caveat the old aria-checked
+        lookup was already guarding against.
         """
-        _WRAPPER_LOC = (
-            By.XPATH,
-            "//input[@name='isActive']/ancestor::*[@aria-checked][1]",
-        )
-        _FALLBACK_LOC = (By.XPATH, "//input[@name='isActive']/..")
+        field_name = switch.get_attribute("name")
+        input_loc = (By.NAME, field_name)
 
-        def _find_wrapper():
-            try:
-                def _ready(d):
-                    try:
-                        el = d.find_element(*_WRAPPER_LOC)
-                        return el if el.get_attribute("aria-checked") in ("true", "false") else False
-                    except Exception:
-                        return False
-                return WebDriverWait(self.driver, 2).until(_ready)
-            except TimeoutException:
-                return self.driver.find_element(*_FALLBACK_LOC)
+        def _current():
+            return self.driver.find_element(*input_loc)
 
-        def _state_matches(d):
-            try:
-                w = d.find_element(*_WRAPPER_LOC)
-                return (w.get_attribute("aria-checked") == "true") == desired_checked
-            except Exception:
-                return False
+        def _label():
+            return _current().find_element(By.XPATH, "./ancestor::label[1]")
 
         def _fire_click():
-            w = _find_wrapper()
+            label = _label()
             self.driver.execute_script(
-                "arguments[0].scrollIntoView({block:'center'});", w
+                "arguments[0].scrollIntoView({block:'center'});", label
             )
             time.sleep(0.2)
-            self.driver.execute_script("arguments[0].click();", w)
+            self.driver.execute_script("arguments[0].click();", label)
 
         def _dismiss_alert():
             try:
@@ -854,11 +849,15 @@ class CustomersPage(BasePage):
         for attempt in range(3):
             if attempt > 0:
                 time.sleep(0.4 * attempt)  # 0.4 s, 0.8 s between retries
+            if _current().is_selected() == desired_checked:
+                return
             _fire_click()
             _dismiss_alert()
             _confirm_dialog()
             try:
-                WebDriverWait(self.driver, 3).until(_state_matches)
+                WebDriverWait(self.driver, 3).until(
+                    lambda d: _current().is_selected() == desired_checked
+                )
                 return
             except TimeoutException:
                 pass
@@ -876,12 +875,39 @@ class CustomersPage(BasePage):
         self._click_react_switch(switch, False)
 
     def allow_invoicing_is_on(self):
-        switch = self.wait.until(EC.presence_of_element_located(self.ALLOW_INVOICING_SWITCH))
+        """Return whether Allow invoicing is on.
+
+        Plain checkbox, confirmed live (no aria-checked wrapper exists for
+        this field) — is_selected() (the native checked property) is
+        authoritative here, unlike the stale assumption _click_react_switch
+        used to make.
+        """
+        switch = self.wait.until(
+            EC.presence_of_element_located(self.ALLOW_INVOICING_SWITCH)
+        )
         return switch.is_selected()
 
+    def ensure_allow_invoicing_on(self):
+        if self.allow_invoicing_is_on():
+            return
+        switch = self.driver.find_element(*self.ALLOW_INVOICING_SWITCH)
+        self._click_react_switch(switch, True)
+
+    def ensure_allow_invoicing_off(self):
+        if not self.allow_invoicing_is_on():
+            return
+        switch = self.driver.find_element(*self.ALLOW_INVOICING_SWITCH)
+        self._click_react_switch(switch, False)
+
     def toggle_allow_invoicing(self):
-        switch = self.wait.until(EC.presence_of_element_located(self.ALLOW_INVOICING_SWITCH))
-        self.driver.execute_script("arguments[0].click();", switch)
+        """Toggle Allow invoicing via the same aria-checked click/verify
+        pattern as isActive (_click_react_switch), not a raw JS click on
+        the hidden input — that can flip the visual state without the
+        value that actually gets saved changing (confirmed: toggle+save+
+        reopen read back the pre-toggle value every time)."""
+        initial = self.allow_invoicing_is_on()
+        switch = self.driver.find_element(*self.ALLOW_INVOICING_SWITCH)
+        self._click_react_switch(switch, not initial)
 
     def _wait_for_dialog_gone(self, timeout=3):
         # A fixed sleep after clicking 'Yes' races the exit animation; wait for real invisibility instead.
