@@ -49,7 +49,8 @@ def test_create_prepaid_membership(managed_default_membership):
     ).is_displayed()
     assert memberships_page.get_membership_type(MEMBERSHIP_NAME) == "Prepaid"
     assert memberships_page.get_membership_price(MEMBERSHIP_NAME) == VISIBLE_PRICE
-    assert memberships_page.get_membership_status(MEMBERSHIP_NAME) == "Active"
+    # No Status column in the list anymore — check via the edit form instead.
+    assert memberships_page.membership_is_active(MEMBERSHIP_NAME)
 
 
 @allure.epic("Admin Portal")
@@ -85,13 +86,12 @@ def test_create_recurring_membership(browser):
         memberships_page.get_membership_price(RECURRING_MEMBERSHIP_NAME)
         == VISIBLE_PRICE
     )
-    assert (
-        memberships_page.get_membership_status(RECURRING_MEMBERSHIP_NAME)
-        == "Active"
-    )
 
     memberships_page.open_edit_membership(RECURRING_MEMBERSHIP_NAME)
 
+    # No Status column in the list anymore — check via the now-open edit
+    # form instead, rather than opening and closing it a second time.
+    assert memberships_page.active_switch_is_on()
     assert memberships_page.recurring_membership_type_is_selected()
     assert memberships_page.get_global_price_value() == GLOBAL_PRICE
     assert memberships_page.get_global_commission_value() == GLOBAL_COMMISSION
@@ -246,7 +246,8 @@ def test_activate_membership(managed_membership):
 
     page.search_membership(MANAGED_MEMBERSHIP)
     assert page.wait_for_membership_row(MANAGED_MEMBERSHIP).is_displayed()
-    assert page.get_membership_status(MANAGED_MEMBERSHIP) == "Active"
+    # No Status column in the list anymore — check via the edit form instead.
+    assert page.membership_is_active(MANAGED_MEMBERSHIP)
 
 
 @allure.epic("Admin Portal")

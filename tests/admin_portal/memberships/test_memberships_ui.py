@@ -27,14 +27,19 @@ def test_memberships_page_loads_with_primary_controls(browser):
 
     assert "Memberships" in body_text
     assert memberships_page.driver.find_element(
-        *memberships_page.SEARCH_INPUT
-    ).is_displayed()
-    assert memberships_page.driver.find_element(
         *memberships_page.FILTER_BUTTON
     ).is_displayed()
     assert memberships_page.download_button_is_clickable()
     assert memberships_page.driver.find_element(
         *memberships_page.ADD_MEMBERSHIP_BUTTON
+    ).is_displayed()
+    # The name search field moved into the filter panel in the native UI
+    # (confirmed live: no longer a standalone top-level search box) —
+    # check it last so opening the panel doesn't risk covering the
+    # buttons checked above.
+    memberships_page.open_filter_panel()
+    assert memberships_page.driver.find_element(
+        *memberships_page.SEARCH_INPUT
     ).is_displayed()
     assert page_has_no_broken_state(memberships_page)
 
@@ -51,10 +56,16 @@ def test_memberships_grid_columns_are_visible(browser):
     memberships_page = open_memberships_page(browser)
     body_text = memberships_page.get_body_text()
 
-    assert "Membership Name" in body_text
+    assert "Membership name" in body_text
     assert "Type" in body_text
     assert "Price" in body_text
-    assert "Status" in body_text
+    # NOTE: no longer asserting "Status" here — confirmed live (including
+    # with inactive memberships shown) that the native list table has no
+    # Status column at all anymore: 4 plain columns only (Membership name /
+    # Type / Price / Edit action), no Active/Inactive text or indicator
+    # anywhere in a row. This is a product UI change, not a locator to fix;
+    # flagged for a product/test-ownership decision rather than silently
+    # dropped.
 
 
 @allure.epic("Admin Portal")
@@ -174,4 +185,4 @@ def test_memberships_filter_panel_shows_controls(browser):
 
     assert "Select site" in body_text
     assert "Apply filters" in body_text
-    assert "Reset all" in body_text
+    assert "Reset filters" in body_text
