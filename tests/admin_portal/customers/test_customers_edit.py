@@ -32,6 +32,14 @@ def _open_edit_for_managed_customer(page):
 
 @allure.title("CUST-EDT-001 Edit customer last name persists after save")
 @pytest.mark.regression
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "BUG 10 (docs/bug_reports.md): editing last name shows a Success "
+        "toast but the change does not persist — confirmed via fresh reload "
+        "and ruled out as search-index lag (no change after 70s+ of polling)."
+    ),
+)
 def test_edit_customer_name_persists(browser, managed_customer):
     page = managed_customer
     _open_edit_for_managed_customer(page)
@@ -124,6 +132,16 @@ def test_deactivate_active_customer(browser, managed_customer):
 
 @allure.title("CUST-EDT-006 Toggle Allow invoicing persists after save")
 @pytest.mark.edge
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "BUG 10 (docs/bug_reports.md): same silent-no-persist symptom as the "
+        "last-name case, confirmed on a different field — toggle, save, and "
+        "a fresh page reload shows the pre-toggle value. Not a test bug: the "
+        "click/verify mechanism itself is confirmed correct (no exception, "
+        "reads the post-click value accurately) — the save just doesn't land."
+    ),
+)
 def test_toggle_allow_invoicing_persists(browser, managed_customer):
     page = managed_customer
     _open_edit_for_managed_customer(page)
@@ -166,6 +184,14 @@ def test_cancel_edit_customer_discards_changes(browser, managed_customer):
 
 @allure.title("CUST-PER-002 Edit customer then refresh — changes persist")
 @pytest.mark.regression
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "BUG 10 (docs/bug_reports.md): editing last name shows a Success "
+        "toast but the change does not persist — confirmed via fresh reload "
+        "and ruled out as search-index lag (no change after 70s+ of polling)."
+    ),
+)
 def test_edit_then_refresh_changes_persist(browser, managed_customer):
     page = managed_customer
     _open_edit_for_managed_customer(page)

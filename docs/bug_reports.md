@@ -190,3 +190,53 @@ record to `ZZ-DUP-...-DO-NOT-USE` automatically.
 **Automation:** `test_create_category_with_whitespace_name` is xfailed —
 it's asserting the rejection behavior described above as "Expected", which
 does not happen.
+
+---
+
+## BUG 10 — Customers: editing last name shows Success but does not persist
+- **Found during:** admin suite stabilization, memberships/customers module
+  pass (2027-01-02/03)
+- **Module:** Admin Portal → Customers → Edit customer
+- **Severity:** Medium
+
+**Steps to reproduce**
+1. Open the managed test customer (e.g. `vk test auto customer1`) for edit.
+2. Change Last Name (or toggle Allow invoicing) and click Save changes.
+
+**Expected:** The new value is saved and visible after a fresh page reload.
+**Actual:** The Success toast appears (the save request itself is accepted —
+`CustomersPage.ensure_boolean_fields_defined()`, the BUG 5 workaround, is
+already applied before every save), but a completely fresh reload searching
+by the new last name finds no match, while searching by the original last
+name still finds the unchanged record. Confirmed with a direct live check:
+the form held the typed new value immediately before Save was clicked, and
+the record was polled by fresh search for over 70 seconds afterward with no
+change — ruling out search-index lag. The same symptom reproduces on Allow
+invoicing (toggle, save, fresh reload shows the pre-toggle value) — also
+confirmed live, in a fresh browser session with no shared/cached state —
+so this isn't specific to the name field.
+
+**Narrower than "this record can't be saved"**: on this same managed
+customer, in the same CI run, editing the assigned Site and toggling
+Active/Inactive both persisted correctly (`test_edit_assigned_site_persists`,
+`test_activate_inactive_customer` — both passed), and creating a brand-new
+customer and refreshing also persisted correctly
+(`test_create_then_refresh_data_persists` — passed). So the record itself
+isn't broadly unsavable, and it isn't specific to legacy customers in
+general — the silent drop is specific to at least Last Name and Allow
+invoicing on this record. Worth checking whether those two specifically
+share something in their save-handling (e.g. a different field-update path
+than site/isActive) the next time this gets product attention.
+
+**Impact:** Last-name and Allow-invoicing edits on at least this managed
+customer record cannot be verified or relied upon — the UI's own success
+signal is misleading. Possibly related to BUG 5 (same customer, a
+missing-field schema issue on legacy customers) but the symptom differs:
+BUG 5 blocks the save outright with a console validation error and no
+success signal, where this shows success yet silently drops the changed
+field. Needs product confirmation of whether these share a root cause.
+
+**Automation:** `test_edit_customer_name_persists`,
+`test_edit_then_refresh_changes_persist`, and
+`test_toggle_allow_invoicing_persists` are xfailed — they assert the
+persistence behavior described above as "Expected", which does not happen.
